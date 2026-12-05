@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saved rides column headers line up with date, time, length, and average watts. The Download / Delete cell stays a table cell so the grid is shared with the header row
+
+### Added
+
+- Saved rides table includes a power-profile sketch for each ride, drawn from downsampled FIT record power (`profile` on `GET /api/rides`)
+
 ## [1.5.2] - 2026-11-22
 
 **Finished-ride handoff and reconnect hardening.**

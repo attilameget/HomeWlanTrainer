@@ -1,6 +1,6 @@
 # steadyGrind – Software Specification
 
-Version: 2026-11-22 · Author: Attila
+Version: 2026-12-05 · Author: Attila
 
 
 > Spec for Cursor. Build in the milestone order of section 12. Target platforms: macOS and Windows 11. Keep this document current whenever behaviour ships. Product name: **steadyGrind**.
@@ -131,7 +131,7 @@ The v1 must-haves are Garmin fetch, workout selection, ERG control over Wi-Fi an
 | FR-16 | Cache fetched workouts locally so the library works offline | Should |
 | FR-17 | Auto-reconnect to the trainer and resume the current target after a drop. Transient FTMS write failures must **not** leave the ride stuck in `reconnecting` with a frozen clock while the TCP link is still up; when the link returns (or Settings → Connect succeeds mid-ride), restart metrics and resume RUNNING. Resume also works from `reconnecting`. If metrics end while TCP is still up, respawn metrics and keep RUNNING. Control-point failures during restore must not keep the clock frozen when the link is up | Must |
 | FR-18 | Post-workout / stop summary: elapsed time, average power, **estimated kcal** (work in kJ ≈ kcal from session average power × elapsed), **distance** (trainer Total Distance when reported, else integrated from speed), and **ascent** (estimated from positive incline × distance) in an in-app dialog (Back to workout / Back to main). When the host reaches `finished` while the ride view is open (Skip on last stage, natural finish, or remote stop), show the same summary and return to Home — do not leave a zombie ride screen with frozen timers and live HR | Must |
-| FR-19 | **Saved rides:** on Stop (not natural finish), persist the ride as a FIT activity for **both Real KICKR and Emulator** sessions; Home **Saved rides** list shows date, time, length, average watts with Download FIT and Delete only (no detail view). Skip empty rides (&lt; 1 s) | Must |
+| FR-19 | **Saved rides:** on Stop (not natural finish), persist the ride as a FIT activity for **both Real KICKR and Emulator** sessions; Home **Saved rides** list shows date, time, length, average watts, and a **power-profile sketch** (downsampled FIT record power) with Download FIT and Delete only (no detail view). Column headers share a fixed grid with those values. Skip empty rides (&lt; 1 s) | Must |
 | FR-20 | Discover, connect, and disconnect a Bluetooth heart-rate strap (Garmin HRM-Pro and other standard BLE HR monitors); Autoconnect to the saved strap (Disconnect pauses it); show bpm on the ride screen. No heart-rate chart | Must |
 | FR-21 | **Manual ERG** session from Home without a Garmin workout | Must |
 | FR-22 | Disable Start Riding / Start Manual Ride when trainer (or Emulator) is not connected | Must |
@@ -286,7 +286,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 
 | Screen | Content | Actions |
 | --- | --- | --- |
-| Home | App-icon mark plus **steadyGrind** brand header; trainer/engine chips (trainer chip pastel green when connected; engine chip pastel green while **Riding**); **Plan**; Settings; **Today** card with power profile chart + Ride / Open; **Manual** watt stepper; **Library** table (Garmin + plan bike rows / source / duration / **structure sketch** / Open); **Saved rides** | Start Manual Ride, open workout (Garmin or Plan), open Plan, settings; download or delete a saved ride |
+| Home | App-icon mark plus **steadyGrind** brand header; trainer/engine chips (trainer chip pastel green when connected; engine chip pastel green while **Riding**); **Plan**; Settings; **Today** card with power profile chart + Ride / Open; **Manual** watt stepper; **Library** table (Garmin + plan bike rows / source / duration / **structure sketch** / Open); **Saved rides** (date, time, length, avg W, **power-profile sketch**, Download / Delete) | Start Manual Ride, open workout (Garmin or Plan), open Plan, settings; download or delete a saved ride |
 | Plan | Goals form (persisted: weeks / hours / bike·run·strength days / rest chips / long ride·run days / goal / notes); Generate / Sync / Clear; **collapsible Claude**; active-plan summary + **coach reasoning** (goal / why / expect) + calendar from today onward (today highlighted, with a one-line lineup; bike Open; run/strength guidance) | Edit goals, pick rest and long days, generate (user action only), read coach reasoning, sync, clear, open bike preview |
 | Workout preview | Name, total time, **power profile chart** (zone colours + FTP line) with tap-to-inspect stage detail (duration, target, % FTP, zone) | **Start Riding** (disabled if trainer off); **Back** to Plan when opened from Plan, otherwise Home |
 | Ride | Stage name/index; **HR** at top when supported; **one power card** (Target + Actual side by side, Actual colour vs. target); **small Distance + Elevation + Speed + Energy (kcal) card**; cadence / stage left / total left; next stage; transparent **1 · 2 · 3** veil on the structure chart (yellow-to-red pastel) in the last 3 seconds before the next stage; **structure + power overlay** chart (next 10 min of labeled segments; past grows from 0 to 10 min; Manual: power-only last 10 min); compact labeled **Intensity** (−5% / +5%) and **Incline** (−0.5% / +0.5%, default 0%) adjusters side by side; Emulator side panel when Emulator mode is on | Pause/resume, skip, previous, stop; intensity ±5%; incline ±0.5%; stop summary: elapsed, avg W, kcal, distance, ascent |
@@ -297,7 +297,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 
 - Home uses the **steadyGrind** light theme: Today card (profile chart + Ride / Open), Manual watt stepper, Library table, Saved rides table.
 - A live connection uses one pastel green: the trainer chip when the KICKR or Emulator is connected, the Settings lines for Garmin logged in, the trainer endpoint, and a connected heart-rate strap, and the ride HR value while the strap is connected. Disconnected trainer stays the red chip. The engine chip uses that same green while the ride is **Riding**; Idle, Paused, and Finished stay the neutral chip.
-- Home includes a **Manual** card (set watts + Start Manual Ride), Today's workout / Library, and **Saved rides** (date, time, length, avg W; Download FIT / Delete). Emulator desk rides are saved the same way as Real KICKR when the rider taps Stop.
+- Home includes a **Manual** card (set watts + Start Manual Ride), Today's workout / Library, and **Saved rides** (date, time, length, avg W, and a power-profile sketch from the FIT file; Download FIT / Delete). Headers and values share one fixed column grid. Emulator desk rides are saved the same way as Real KICKR when the rider taps Stop.
 - **Library** lists Garmin cycling workouts and, when an active plan exists, playable plan **bike** days from today onward (`source: plan`, dated name). Duration is hours and minutes from the parsed stages once the workout detail is loaded (a calendar estimate is only the placeholder). Each row has a rough **structure** sketch (stage blocks by duration and power, in a paler tint of the preview colours). Plan rows include `stages` on `GET /api/workouts`; Garmin rows fill in after each workout detail loads. Run / strength / rest days stay on the Plan page only.
 - All plan generation, calendar, Claude settings, and Sync live on the **Plan** page behind the header Plan button. Generate-form parameters are persisted in Settings and restored on every Plan visit; Clear removes the calendar only. Preview opened from a Plan bike day returns to Plan on Back.
 - **Start Riding** and **Start Manual Ride** are disabled when `trainer_connected` is false (Real KICKR offline or Emulator not active).
@@ -335,7 +335,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 | POST | /api/session | Start a workout: `{workoutId}` or manual `{workoutId:"manual", targetW}` |
 | GET | /api/session/workout | Stages of the structured workout already loaded in the engine (404 for Manual or when idle) |
 | POST | /api/session/command | `pause`, `resume`, `skip`, `previous`, `stop`, `intensity:+5`, `incline:+0.5` / `incline:-0.5` / `incline:0`, `target:…`. On `stop`, may include `saved_ride` when a FIT was written |
-| GET | /api/rides | Saved rides newest first (`id`, `started_at`, `duration_s`, `avg_power_w`, …) |
+| GET | /api/rides | Saved rides newest first (`id`, `started_at`, `duration_s`, `avg_power_w`, `profile` as downsampled watts, …). Does not include the FIT path |
 | GET | /api/rides/{id}/fit | Download the ride FIT (`application/octet-stream`) |
 | DELETE | /api/rides/{id} | Delete ride row and FIT file |
 | GET | /api/plan | Active training plan or `{plan: null}` |

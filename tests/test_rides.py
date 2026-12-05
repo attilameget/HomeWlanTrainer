@@ -12,7 +12,12 @@ from fit_tool.fit_file import FitFile
 from steadygrind.api import routes as routes_mod
 from steadygrind.engine.engine import WorkoutEngine
 from steadygrind.engine.models import EngineState, LiveState
-from steadygrind.rides.fit import build_activity_fit
+from steadygrind.rides.fit import (
+    build_activity_fit,
+    downsample_power,
+    power_profile_from_fit,
+    write_activity_fit,
+)
 from steadygrind.rides.models import (
     RideRecording,
     RideSample,
@@ -49,6 +54,27 @@ def test_ascent_from_distance_m():
     assert ascent_from_distance_m(100, -5) == 0.0
     # 100 m at 10% ≈ sin(atan(0.1)) * 100
     assert abs(ascent_from_distance_m(100, 10) - 9.950371906) < 1e-6
+
+
+def test_power_profile_from_fit_keeps_shape(tmp_path: Path):
+    started = datetime(2026, 10, 3, 18, 0, 0, tzinfo=timezone.utc)
+    samples = [
+        _sample(float(i), 40 if i < 20 else 220) for i in range(40)
+    ]
+    recording = RideRecording(
+        started_at=started,
+        ended_at=datetime(2026, 10, 3, 18, 0, 40, tzinfo=timezone.utc),
+        duration_s=40.0,
+        avg_power_w=130,
+        workout_name="Manual ERG",
+        samples=samples,
+    )
+    path = tmp_path / "ride.fit"
+    write_activity_fit(recording, path)
+    profile = power_profile_from_fit(path, buckets=4)
+    assert profile == [40, 40, 220, 220]
+    assert downsample_power([], buckets=4) == []
+    assert downsample_power([90, 110], buckets=8) == [90, 110]
 
 
 def test_build_activity_fit_is_parseable():

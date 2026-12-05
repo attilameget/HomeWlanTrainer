@@ -43,6 +43,7 @@ from steadygrind.plan.store import (
     recover_plan_form_settings,
     save_plan,
 )
+from steadygrind.rides.fit import power_profile_from_fit
 from steadygrind.rides.store import delete_ride_files, download_filename, save_ride
 from steadygrind.trainer.simulated import SimulatedTrainer
 
@@ -414,7 +415,20 @@ async def session_command(body: CommandBody, request: Request) -> dict[str, Any]
 
 @router.get("/api/rides")
 async def list_rides(request: Request) -> list[dict[str, Any]]:
-    return _app(request).repo.list_rides()
+    """Newest rides, each with a downsampled power ``profile`` for the Home sketch."""
+    app = _app(request)
+    rows: list[dict[str, Any]] = []
+    for ride in app.repo.list_rides_with_paths():
+        path = Path(str(ride.pop("fit_path", "") or ""))
+        profile: list[int] = []
+        if path.is_file():
+            try:
+                profile = power_profile_from_fit(path)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("could not read ride profile %s: %s", ride.get("id"), exc)
+        ride["profile"] = profile
+        rows.append(ride)
+    return rows
 
 
 @router.get("/api/rides/{ride_id}/fit")

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
+from fit_tool.fit_file import FitFile
 from fit_tool.fit_file_builder import FitFileBuilder
 from fit_tool.profile.messages.activity_message import ActivityMessage
 from fit_tool.profile.messages.file_id_message import FileIdMessage
@@ -23,6 +24,9 @@ from fit_tool.profile.profile_type import (
 from fit_tool.utils.conversions import to_seconds_since_1989_epoch
 
 from steadygrind.rides.models import RideRecording
+
+# Points in the Home saved-rides sparkline (one bucket average each).
+PROFILE_BUCKETS = 64
 
 
 def write_activity_fit(recording: RideRecording, path: Path) -> None:
@@ -135,6 +139,40 @@ def build_activity_fit(recording: RideRecording) -> bytes:
     builder.add(session)
     builder.add(activity)
     return bytes(builder.build().to_bytes())
+
+
+def downsample_power(values: list[int], *, buckets: int = PROFILE_BUCKETS) -> list[int]:
+    """Average ``values`` into at most ``buckets`` points, preserving order."""
+    if buckets < 1 or not values:
+        return []
+    cleaned = [max(0, int(v)) for v in values]
+    if len(cleaned) <= buckets:
+        return cleaned
+    out: list[int] = []
+    count = len(cleaned)
+    for index in range(buckets):
+        start = (index * count) // buckets
+        end = ((index + 1) * count) // buckets
+        chunk = cleaned[start:end]
+        if not chunk:
+            continue
+        out.append(int(round(sum(chunk) / len(chunk))))
+    return out
+
+
+def power_profile_from_fit(path: Path, *, buckets: int = PROFILE_BUCKETS) -> list[int]:
+    """Read record power from a FIT file and downsample it for a sparkline."""
+    parsed = FitFile.from_file(str(path))
+    powers: list[int] = []
+    for record in parsed.records:
+        message = record.message
+        if not isinstance(message, RecordMessage):
+            continue
+        power = message.power
+        if power is None:
+            continue
+        powers.append(int(power))
+    return downsample_power(powers, buckets=buckets)
 
 
 def _as_utc(value: datetime) -> datetime:

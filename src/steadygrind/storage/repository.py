@@ -187,6 +187,16 @@ class Repository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def list_rides_with_paths(self) -> list[dict[str, Any]]:
+        """Same as list_rides, plus fit_path for server-side profile sketches."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, started_at, ended_at, duration_s, avg_power_w, "
+                "workout_name, fit_path "
+                "FROM rides ORDER BY started_at DESC"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def get_ride(self, ride_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute(

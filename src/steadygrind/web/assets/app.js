@@ -616,7 +616,7 @@ async function loadSavedRides() {
     const tr = document.createElement("tr");
     tr.className = "empty-row";
     const td = document.createElement("td");
-    td.colSpan = 5;
+    td.colSpan = 6;
     td.textContent =
       "Saved rides unavailable — restart steadyGrind, then reload this page.";
     tr.appendChild(td);
@@ -627,7 +627,7 @@ async function loadSavedRides() {
     const tr = document.createElement("tr");
     tr.className = "empty-row";
     const td = document.createElement("td");
-    td.colSpan = 5;
+    td.colSpan = 6;
     td.textContent = "No saved rides yet. Stop a Real or Emulator ride to save a FIT here.";
     tr.appendChild(td);
     tbody.appendChild(tr);
@@ -643,8 +643,21 @@ async function loadSavedRides() {
     const lenTd = document.createElement("td");
     lenTd.textContent = fmtSec(ride.duration_s);
     const avgTd = document.createElement("td");
+    avgTd.className = "num";
     avgTd.textContent =
       ride.avg_power_w != null ? String(Math.round(ride.avg_power_w)) : "—";
+    const shapeTd = document.createElement("td");
+    shapeTd.className = "library-shape-cell";
+    const profile = Array.isArray(ride.profile) ? ride.profile : [];
+    if (profile.length) {
+      const canvas = libraryShapeCanvas();
+      canvas.classList.add("ride-profile");
+      canvas.setAttribute("aria-label", "Ride power profile");
+      shapeTd.appendChild(canvas);
+      drawRideProfile(canvas, profile);
+    } else {
+      shapeTd.textContent = "—";
+    }
     const actTd = document.createElement("td");
     actTd.className = "ride-actions";
     const download = document.createElement("a");
@@ -674,12 +687,19 @@ async function loadSavedRides() {
         alert(e.message || String(e));
       }
     };
-    actTd.appendChild(download);
-    actTd.appendChild(del);
+    const actions = document.createElement("div");
+    actions.className = "ride-actions-inner";
+    actions.appendChild(download);
+    actions.appendChild(del);
+    actTd.appendChild(actions);
+    dateTd.classList.add("num");
+    timeTd.classList.add("num");
+    lenTd.classList.add("num");
     tr.appendChild(dateTd);
     tr.appendChild(timeTd);
     tr.appendChild(lenTd);
     tr.appendChild(avgTd);
+    tr.appendChild(shapeTd);
     tr.appendChild(actTd);
     tbody.appendChild(tr);
   });
@@ -753,6 +773,43 @@ function paleSketchColor(hex) {
     return Math.round(v + (255 - v) * mix);
   };
   return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
+function drawRideProfile(canvas, watts) {
+  const series = (Array.isArray(watts) ? watts : [])
+    .map((w) => Number(w))
+    .filter((w) => Number.isFinite(w) && w >= 0);
+  if (!canvas || !series.length) return;
+  const points = series.length === 1 ? [series[0], series[0]] : series;
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = 112;
+  const cssH = 32;
+  canvas.width = Math.floor(cssW * dpr);
+  canvas.height = Math.floor(cssH * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+  const maxW = Math.max(...points, 1);
+  const xAt = (i) => (i / (points.length - 1)) * cssW;
+  const yAt = (w) => cssH * (1 - w / maxW);
+  ctx.beginPath();
+  ctx.moveTo(0, cssH);
+  points.forEach((w, i) => ctx.lineTo(xAt(i), yAt(w)));
+  ctx.lineTo(cssW, cssH);
+  ctx.closePath();
+  ctx.fillStyle = paleSketchColor("#5fa8d3");
+  ctx.fill();
+  ctx.beginPath();
+  points.forEach((w, i) => {
+    const x = xAt(i);
+    const y = yAt(w);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#3d8fbe";
+  ctx.lineWidth = 1.25;
+  ctx.lineJoin = "round";
+  ctx.stroke();
 }
 
 function drawLibraryShape(canvas, stages, ftp) {

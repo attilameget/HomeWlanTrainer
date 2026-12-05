@@ -59,9 +59,13 @@ def test_saved_ride_download_and_delete(page: Page, e2e_base_url: str) -> None:
     expect(row.locator("td").nth(1)).not_to_have_text("—")
     expect(row.locator("td").nth(2)).not_to_have_text("—")
     expect(row.locator("td").nth(3)).not_to_have_text("—")
+    expect(row.locator("canvas.ride-profile")).to_be_visible()
 
     rides = page.request.get(f"{e2e_base_url}/api/rides").json()
     assert len(rides) == 1
+    assert "fit_path" not in rides[0]
+    assert isinstance(rides[0].get("profile"), list)
+    assert len(rides[0]["profile"]) >= 1
     ride_id = rides[0]["id"]
     fit = page.request.get(f"{e2e_base_url}/api/rides/{ride_id}/fit")
     assert fit.status == 200
