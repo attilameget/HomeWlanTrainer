@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-05
+
+**Saved rides column alignment and power-profile sketches.**
+
 ### Fixed
 
 - Saved rides column headers line up with date, time, length, and average watts. The Download / Delete cell stays a table cell so the grid is shared with the header row

@@ -42,14 +42,14 @@ for line in Path("pyproject.toml").read_text().splitlines():
         break
 assert ver
 
-highlights = """- **Finished-ride handoff.** When the host reaches Finished (last-stage Skip, natural finish, or remote stop), the ride screen no longer stays open as a frozen zombie — summary returns you to Home, and ride controls disable while inactive.
-- **Reconnect hardening.** Metrics-loop exit or control-point failures during recovery no longer leave the clock stuck in Reconnecting while the trainer link is still up; disconnect wakes blocked metrics waiters."""
+highlights = """- **Saved rides line up.** Date, time, length, and average watts sit under their column headers.
+- **Power-profile sketch.** Each saved ride shows a small trace of recorded power, read from the FIT file."""
 
 what = Path("dist/latest/WHAT_IS_NEW.md")
 what.write_text(
     f"""# What's new in {ver}
 
-Released **2026-11-22**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
+Released **2026-12-05**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Highlights
 
@@ -58,6 +58,7 @@ Released **2026-11-22**. Full project history: [CHANGELOG.md](../../CHANGELOG.md
 ## Installer
 
 - `steadyGrind-{ver}-macos.dmg` (this folder)
+- `steadyGrind-{ver}-windows.zip` (this folder, from the Windows build)
 - GitHub Release: https://github.com/attilameget/HomeWlanTrainer/releases/tag/v{ver}
 """
 )
@@ -109,15 +110,43 @@ readme3, n = re.subn(
 )
 if n != 1:
     raise SystemExit(f"README Share section replace failed (n={n})")
-Path("README.md").write_text(readme3)
+
+windows = f"""## Share with a friend (Windows 11 portable zip)
+
+**Download the latest zip** (x64, v{ver}):
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/attilameget/HomeWlanTrainer/releases/download/v{ver}/steadyGrind-{ver}-windows.zip -OutFile steadyGrind-{ver}-windows.zip
+```
+
+Also in the repo: [`dist/latest/steadyGrind-{ver}-windows.zip`](dist/latest/steadyGrind-{ver}-windows.zip).
+
+Rebuild locally (runs unit + e2e first), or use the **Windows zip** GitHub Action:
+
+```powershell
+.\\deploy\\windows\\build_zip.ps1
+```
+"""
+readme4, n = re.subn(
+    r"## Share with a friend \(Windows 11 portable zip\).*?(?=\n## |\n\*\*On your friend's PC\*\*)",
+    lambda _m: windows + "\n",
+    readme3,
+    count=1,
+    flags=re.S,
+)
+if n != 1:
+    raise SystemExit(f"README Windows section replace failed (n={n})")
+Path("README.md").write_text(readme4)
+
+heading = re.compile(r"## macOS \+ Windows — v([\d.]+) \(latest\)")
 
 def demote_previous_latest(text: str, new_ver: str) -> str:
-    found = re.search(r"## macOS — v([\d.]+) \(latest\)", text)
+    found = heading.search(text)
     if not found or found.group(1) == new_ver:
         return text
     old = found.group(1)
     start = found.start()
-    nxt = re.search(r"\n## macOS —", text[found.end():])
+    nxt = re.search(r"\n## macOS \+ Windows —", text[found.end():])
     end = found.end() + nxt.start() if nxt else len(text)
     section = text[start:end]
     section = section.replace(" (latest)", "", 1)
@@ -128,14 +157,8 @@ def demote_previous_latest(text: str, new_ver: str) -> str:
     return text[:start] + section + text[end:]
 
 dist_readme = demote_previous_latest(Path("dist/README.md").read_text(), ver)
-dist_readme = re.sub(
-    r"## macOS — v[\d.]+ \(latest\)",
-    lambda m: m.group(0).replace(" (latest)", ""),
-    dist_readme,
-    count=1,
-)
 
-latest = f"""## macOS — v{ver} (latest)
+latest = f"""## macOS + Windows — v{ver} (latest)
 
 `dist/latest/` is this build. Older installers are under `dist/previous-builds/`.
 
@@ -143,7 +166,8 @@ What's new: [`WHAT_IS_NEW.md`](latest/WHAT_IS_NEW.md) · full log: [`CHANGELOG.m
 
 | File | Path |
 | --- | --- |
-| Installer | [`dist/latest/steadyGrind-{ver}-macos.dmg`](latest/steadyGrind-{ver}-macos.dmg) |
+| macOS DMG | [`dist/latest/steadyGrind-{ver}-macos.dmg`](latest/steadyGrind-{ver}-macos.dmg) |
+| Windows zip | [`dist/latest/steadyGrind-{ver}-windows.zip`](latest/steadyGrind-{ver}-windows.zip) |
 | Version stamp | [`dist/latest/VERSION`](latest/VERSION) |
 | GitHub Release | [v{ver}](https://github.com/attilameget/HomeWlanTrainer/releases/tag/v{ver}) |
 
@@ -158,17 +182,17 @@ curl -fL -o steadyGrind-{ver}-macos.dmg \\
 
 """
 dist2, n = re.subn(
-    rf"## macOS — v{re.escape(ver)}(?: \(latest\))?.*?(?=\n## macOS —)",
+    rf"## macOS \+ Windows — v{re.escape(ver)}(?: \(latest\))?.*?(?=\n## macOS \+ Windows —)",
     latest,
     dist_readme,
     count=1,
     flags=re.S,
 )
 if n != 1:
-    parts = dist_readme.split("\n## macOS —", 1)
+    parts = dist_readme.split("\n## macOS + Windows —", 1)
     if len(parts) != 2:
         raise SystemExit("dist/README structure unexpected")
-    dist2 = parts[0].rstrip() + "\n" + latest + "\n## macOS —" + parts[1]
+    dist2 = parts[0].rstrip() + "\n" + latest + "\n## macOS + Windows —" + parts[1]
 Path("dist/README.md").write_text(dist2)
 print(f"updated docs for {ver}")
 PY
