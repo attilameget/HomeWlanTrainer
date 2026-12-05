@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from steadygrind.plan.generator import generate_plan
 from steadygrind.plan.history import merge_history, normalize_garmin_activity, weekly_hours
 from steadygrind.plan.models import ActivitySummary, PlanGoals
@@ -92,12 +94,15 @@ def test_normalize_garmin_running_and_cycling() -> None:
 
 
 def test_merge_history_includes_local_rides() -> None:
+    started = (datetime.now(timezone.utc) - timedelta(days=7)).strftime(
+        "%Y-%m-%dT%H:%M:%S+00:00"
+    )
     merged = merge_history(
         [],
         [
             {
                 "id": "abc",
-                "started_at": "2026-09-28T12:00:00+00:00",
+                "started_at": started,
                 "duration_s": 1800,
                 "avg_power_w": 150,
                 "workout_name": "Manual",
