@@ -521,6 +521,27 @@
           <pre id="hr-out" class="muted"></pre>
         </section>
 
+        <section id="click-settings" class="hidden" aria-labelledby="click-settings-heading">
+          <h2 id="click-settings-heading">Zwift Click</h2>
+          <p class="muted">macOS and Windows. Official Zwift Click. Press a button so the blue light pulses, then Discover. <strong>+</strong> raises intensity 5% and <strong>−</strong> lowers it 5%, the same control as the ride screen. Quit Zwift so this app can take the Click. Disconnect pauses autoconnect.</p>
+          <label>Click
+            <select id="set-click-device">
+              <option value="">Discover to find a Click</option>
+            </select>
+          </label>
+          <label class="check-label" id="click-auto-connect-wrap">
+            <input id="set-click-auto-connect" type="checkbox" checked />
+            Autoconnect when this Click is nearby
+          </label>
+          <p class="muted" id="click-auto-connect-hint">When on, the app reconnects to the saved Click without scanning again. The Click sleeps until you press a button. Disconnect pauses autoconnect until you Connect again or re-save with Autoconnect on.</p>
+          <div class="controls">
+            <button class="btn" id="btn-click-discover" type="button">Discover</button>
+            <button class="btn primary" id="btn-click-connect" type="button">Connect</button>
+            <button class="btn danger" id="btn-click-disconnect" type="button">Disconnect</button>
+          </div>
+          <pre id="click-out" class="muted"></pre>
+        </section>
+
         <section id="help-garmin-record" class="help-teaser" aria-labelledby="help-garmin-heading">
           <h2 id="help-garmin-heading">Record session with Garmin</h2>
           <p class="muted">
@@ -534,7 +555,7 @@
           <details class="backup-help" id="backup-help">
             <summary>How backup and restore work</summary>
             <div class="backup-help-body">
-              <p>A backup is a copy of your setup on this computer: FTP, trainer preferences, heart-rate strap, the plan form, and the active training plan. Make one before you change those, or so you can put the same setup back later.</p>
+              <p>A backup is a copy of your setup on this computer: FTP, trainer preferences, heart-rate strap, Zwift Click, the plan form, and the active training plan. Make one before you change those, or so you can put the same setup back later.</p>
               <p>The file does not include your Garmin login, your Claude API key, or saved rides. Those stay on this computer as they are.</p>
               <p><strong>Create a backup.</strong> Tap <strong>Backup</strong>. Each tap writes a new file and leaves the older ones in place. The list shows them by date and time, newest first.</p>
               <p><strong>Restore a backup.</strong> Choose a file in the list, then tap <strong>Restore</strong>. FTP, trainer preferences, the plan form, and the active training plan return to that copy. The Claude key already on this computer stays. Your Garmin login stays.</p>

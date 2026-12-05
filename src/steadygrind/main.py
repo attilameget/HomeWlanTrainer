@@ -17,7 +17,9 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from steadygrind.api.routes import router
+from steadygrind.api.routes import apply_click_step, router
+from steadygrind.click import create_zwift_click
+from steadygrind.click.autoconnect import ClickAutoconnect
 from steadygrind.config import Settings, apply_persisted_settings, load_settings, persisted_settings
 from steadygrind.engine.engine import WorkoutEngine
 from steadygrind.garmin.source import GarminSource
@@ -92,6 +94,8 @@ class AppState:
     autoconnect: AutoconnectService | None = None
     heart_rate: Any = None
     hr_autoconnect: HeartRateAutoconnect | None = None
+    click: Any = None
+    click_autoconnect: ClickAutoconnect | None = None
 
 
 def create_trainer(mode: str) -> DirConTrainer | SimulatedTrainer:
@@ -210,6 +214,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await connect_trainer(trainer, settings)
 
         heart_rate = create_heart_rate()
+        click = create_zwift_click()
         engine = WorkoutEngine(
             trainer,
             ftp_w=settings.ftp_w,
@@ -218,6 +223,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             free_ride_resistance_tenths=settings.free_ride_resistance_tenths,
             incline_pct=getattr(settings, "incline_pct", 0.0),
             heart_rate=heart_rate,
+            click=click,
         )
         sleep_guard = SleepGuard()
         engine.add_listener(sleep_guard.on_live)
@@ -236,6 +242,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             interval_s=15.0,
         )
         hr_autoconnect = HeartRateAutoconnect(get_app=_get_app, interval_s=15.0)
+        click_autoconnect = ClickAutoconnect(get_app=_get_app, interval_s=15.0)
+
+        async def _on_click_press(which: str) -> None:
+            await apply_click_step(state_box["state"], which)
+
+        click.set_press_handler(_on_click_press)
         app_state = AppState(
             settings=settings,
             trainer=trainer,
@@ -246,6 +258,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             autoconnect=autoconnect,
             heart_rate=heart_rate,
             hr_autoconnect=hr_autoconnect,
+            click=click,
+            click_autoconnect=click_autoconnect,
         )
         state_box["state"] = app_state
         app.state = app_state
@@ -258,8 +272,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await heart_rate.connect(settings.hr_device_id, settings.hr_device_name)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("heart rate connect at startup failed: %s", exc)
+        if (
+            click.supported
+            and settings.click_auto_connect
+            and settings.click_device_id
+        ):
+            try:
+                await click.connect(settings.click_device_id, settings.click_device_name)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Zwift Click connect at startup failed: %s", exc)
         logger.info(
-            "steadyGrind ready on %s:%s (trainer=%s connected=%s host=%s garmin=%s auto_connect=%s hr=%s)",
+            "steadyGrind ready on %s:%s (trainer=%s connected=%s host=%s garmin=%s auto_connect=%s hr=%s click=%s)",
             settings.host,
             settings.port,
             settings.trainer_mode,
@@ -268,15 +291,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "ok" if restored else "logged-out",
             settings.auto_connect,
             "on" if heart_rate.supported else "off",
+            "on" if click.supported else "off",
         )
         _log_listen_urls(settings.host, settings.port)
         autoconnect.start()
         hr_autoconnect.start()
+        click_autoconnect.start()
         yield
+        await click_autoconnect.stop()
         await hr_autoconnect.stop()
         await autoconnect.stop()
         await sleep_guard.release()
         await engine.shutdown()
+        await click.disconnect()
         await heart_rate.disconnect()
         await trainer.disconnect()
 

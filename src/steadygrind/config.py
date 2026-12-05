@@ -138,6 +138,10 @@ class Settings(BaseSettings):
     hr_device_id: str | None = None
     hr_device_name: str | None = None
     hr_auto_connect: bool = True
+    # Official Zwift Click (macOS / Windows). BLE address or CoreBluetooth id.
+    click_device_id: str | None = None
+    click_device_name: str | None = None
+    click_auto_connect: bool = True
     # Anthropic Claude for adaptive plan sketches (ERG stages still built on-host).
     # Empty key → rules planner only.
     anthropic_api_key: str = ""
@@ -222,6 +226,9 @@ def persisted_settings(settings: Settings) -> dict[str, Any]:
         "hr_device_id": settings.hr_device_id,
         "hr_device_name": settings.hr_device_name,
         "hr_auto_connect": bool(settings.hr_auto_connect),
+        "click_device_id": getattr(settings, "click_device_id", None),
+        "click_device_name": getattr(settings, "click_device_name", None),
+        "click_auto_connect": bool(getattr(settings, "click_auto_connect", True)),
         "anthropic_api_key": str(getattr(settings, "anthropic_api_key", "") or ""),
         "anthropic_model": normalize_model(
             getattr(settings, "anthropic_model", DEFAULT_MODEL)

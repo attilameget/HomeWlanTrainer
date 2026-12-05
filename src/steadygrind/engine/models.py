@@ -76,6 +76,7 @@ class LiveState:
     trainer_connected: bool = False
     heart_rate_bpm: int | None = None
     hr_connected: bool = False
+    click_connected: bool = False
     garmin_ok: bool = False
     message: str | None = None
     manual: bool = False

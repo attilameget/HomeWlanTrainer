@@ -16,6 +16,8 @@ const state = {
   trainerConnected: false,
   hrSupported: false,
   hrConnected: false,
+  clickSupported: false,
+  clickConnected: false,
   hasTodayWorkout: false,
   ftpW: 200,
   preview: null, // { stages, ftp, totalS, selected, layout }
@@ -438,10 +440,14 @@ async function loadHome() {
   state.trainerConnected = !!st.engine?.trainer_connected;
   state.hrSupported = !!st.hr_supported;
   state.hrConnected = !!st.hr_connected;
+  state.clickSupported = !!st.click_supported;
+  state.clickConnected = !!st.click_connected;
   updateTrainerChip();
   updateStartButtons();
   updateHrVisibility();
   updateHrConnectionButtons();
+  updateClickVisibility();
+  updateClickConnectionButtons();
   if (settingsResult?.ftp_w) {
     state.ftpW = Number(settingsResult.ftp_w) || state.ftpW;
   }
@@ -1580,6 +1586,7 @@ function updateStartButtons() {
   }
   updateTrainerConnectionButtons();
   updateHrConnectionButtons();
+  updateClickConnectionButtons();
 }
 
 function updateHrVisibility() {
@@ -1641,6 +1648,76 @@ function setHrDeviceOptions(devices, selectedId) {
   }
   const match = list.some((d) => d.device_id === current);
   sel.value = match ? current : list[0].device_id;
+}
+
+function updateClickVisibility() {
+  $("click-settings")?.classList.toggle("hidden", !state.clickSupported);
+}
+
+/** Discover / Connect enabled while offline; Disconnect only while linked. */
+function updateClickConnectionButtons() {
+  const discover = $("btn-click-discover");
+  const connect = $("btn-click-connect");
+  const disconnect = $("btn-click-disconnect");
+  const select = $("set-click-device");
+  if (!discover || !connect || !disconnect) return;
+  if (!state.clickSupported) return;
+  const connected = !!state.clickConnected;
+  discover.disabled = connected;
+  connect.disabled = connected;
+  disconnect.disabled = !connected;
+  if (select) select.disabled = connected;
+  discover.title = connected ? "Disconnect before scanning again" : "Scan for a Zwift Click";
+  connect.title = connected ? "Already connected" : "Connect to the Click selected above";
+  disconnect.title = connected ? "Drop the Zwift Click" : "Not connected";
+  const clickOut = $("click-out");
+  if (!clickOut) return;
+  const text = clickOut.textContent || "";
+  if (text !== "Not connected." && !text.startsWith("Connected to ")) return;
+  if (connected) {
+    if (text === "Not connected.") {
+      const click = selectedClickDevice();
+      const name = click.name || click.device_id || "Zwift Click";
+      setLineStatus("click-out", `Connected to ${name}.`, true);
+    } else {
+      clickOut.classList.add("status-connected");
+    }
+  } else {
+    setLineStatus("click-out", "Not connected.", false);
+  }
+}
+
+function setClickDeviceOptions(devices, selectedId) {
+  const sel = $("set-click-device");
+  if (!sel) return;
+  const current = selectedId || sel.value || "";
+  sel.innerHTML = "";
+  const list = Array.isArray(devices) ? devices.filter((d) => d && d.device_id) : [];
+  if (!list.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Discover to find a Click";
+    sel.appendChild(opt);
+    return;
+  }
+  for (const device of list) {
+    const opt = document.createElement("option");
+    opt.value = device.device_id;
+    opt.textContent = device.name || device.device_id;
+    if (device.device_id === current) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  if (!sel.value && list[0]) sel.value = list[0].device_id;
+}
+
+function selectedClickDevice() {
+  const sel = $("set-click-device");
+  if (!sel || !sel.value) return { device_id: null, name: null };
+  const opt = sel.selectedOptions && sel.selectedOptions[0];
+  return {
+    device_id: sel.value,
+    name: opt ? opt.textContent : null,
+  };
 }
 
 function selectedHrDevice() {
@@ -1777,6 +1854,9 @@ function renderLive(live, meta = {}) {
   if (typeof live.hr_connected === "boolean") {
     state.hrConnected = live.hr_connected;
   }
+  if (typeof live.click_connected === "boolean") {
+    state.clickConnected = live.click_connected;
+  }
   updateStartButtons();
   updateTrainerChip();
   updateHrConnectionButtons();
@@ -1884,6 +1964,10 @@ function renderLive(live, meta = {}) {
         : Number(live.incline_pct);
     const rounded = Math.round(incline * 10) / 10;
     inclineEl.textContent = `${rounded}%`;
+    const setIncline = $("set-incline");
+    if (setIncline && document.activeElement !== setIncline) {
+      setIncline.value = String(rounded);
+    }
   }
   renderStageCountdown(live);
   $("btn-pause").textContent =
@@ -2058,10 +2142,14 @@ async function loadSettings() {
   state.trainerConnected = !!st.engine?.trainer_connected;
   state.hrSupported = !!st.hr_supported;
   state.hrConnected = !!st.hr_connected;
+  state.clickSupported = !!st.click_supported;
+  state.clickConnected = !!st.click_connected;
   updateTrainerChip();
   updateStartButtons();
   updateHrVisibility();
   updateHrConnectionButtons();
+  updateClickVisibility();
+  updateClickConnectionButtons();
   $("set-ftp").value = s.ftp_w;
   if (s.ftp_w) state.ftpW = Number(s.ftp_w) || state.ftpW;
   const inclineEl = $("set-incline");
@@ -2101,6 +2189,25 @@ async function loadSettings() {
   }
   const hrAuto = $("set-hr-auto-connect");
   if (hrAuto) hrAuto.checked = s.hr_auto_connect !== false;
+  const clickAuto = $("set-click-auto-connect");
+  if (clickAuto) clickAuto.checked = s.click_auto_connect !== false;
+  if (s.click_device_id) {
+    setClickDeviceOptions(
+      [{ device_id: s.click_device_id, name: s.click_device_name || s.click_device_id }],
+      s.click_device_id,
+    );
+  }
+  if (state.clickSupported && $("click-out") && !$("click-out").textContent) {
+    setLineStatus(
+      "click-out",
+      st.click_connected
+        ? `Connected to ${s.click_device_name || s.click_device_id || "Zwift Click"}.`
+        : "Not connected.",
+      st.click_connected,
+    );
+  } else if ($("click-out")) {
+    $("click-out").classList.toggle("status-connected", !!st.click_connected);
+  }
   if (s.hr_device_id) {
     setHrDeviceOptions(
       [{ device_id: s.hr_device_id, name: s.hr_device_name || s.hr_device_id }],
@@ -3127,6 +3234,14 @@ $("btn-save").onclick = async () => {
       body.hr_device_name = hr.name;
     }
   }
+  if (state.clickSupported) {
+    const click = selectedClickDevice();
+    body.click_auto_connect = !!$("set-click-auto-connect")?.checked;
+    if (click.device_id) {
+      body.click_device_id = click.device_id;
+      body.click_device_name = click.name;
+    }
+  }
   await api("/api/settings", {
     method: "PUT",
     body: JSON.stringify(body),
@@ -3352,6 +3467,90 @@ $("btn-hr-connect")?.addEventListener("click", async () => {
   } catch (e) {
     setLineStatus("hr-out", e.message, !!state.hrConnected);
     updateHrConnectionButtons();
+  }
+});
+
+$("btn-click-discover")?.addEventListener("click", async () => {
+  if ($("btn-click-discover").disabled) return;
+  setLineStatus("click-out", "Scanning for a Zwift Click… press a button to wake it.", false);
+  $("btn-click-discover").disabled = true;
+  try {
+    const res = await api("/api/click/discover", { method: "POST" });
+    if (!res.devices?.length) {
+      setLineStatus(
+        "click-out",
+        "No Click found. Press a button so the light pulses, stay near this computer, quit Zwift, and allow Bluetooth for steadyGrind.",
+        false,
+      );
+      return;
+    }
+    setClickDeviceOptions(res.devices, selectedClickDevice().device_id);
+    const lines = res.devices.map((d) => `${d.name} (${d.device_id})`);
+    setLineStatus(
+      "click-out",
+      `Found ${res.count}.\n${lines.join("\n")}\nConnect to pair the selected Click.`,
+      false,
+    );
+  } catch (e) {
+    setLineStatus("click-out", e.message, !!state.clickConnected);
+  } finally {
+    updateClickConnectionButtons();
+  }
+});
+
+$("btn-click-connect")?.addEventListener("click", async () => {
+  if ($("btn-click-connect").disabled) return;
+  setLineStatus("click-out", "Connecting…", false);
+  $("btn-click-connect").disabled = true;
+  try {
+    const click = selectedClickDevice();
+    const res = await api("/api/click/connect", {
+      method: "POST",
+      body: JSON.stringify({
+        device_id: click.device_id,
+        name: click.name,
+      }),
+    });
+    state.clickConnected = true;
+    if (res.device_id) {
+      setClickDeviceOptions(
+        [{ device_id: res.device_id, name: res.name || res.device_id }],
+        res.device_id,
+      );
+    }
+    updateClickConnectionButtons();
+    setLineStatus(
+      "click-out",
+      res.already_connected
+        ? `Already connected to ${res.name || res.device_id}`
+        : `Connected to ${res.name || res.device_id}. + and − step intensity by 5%.`,
+      true,
+    );
+  } catch (e) {
+    setLineStatus("click-out", e.message, !!state.clickConnected);
+    updateClickConnectionButtons();
+  }
+});
+
+$("btn-click-disconnect")?.addEventListener("click", async () => {
+  if ($("btn-click-disconnect").disabled) return;
+  setLineStatus("click-out", "Disconnecting…", false);
+  $("btn-click-disconnect").disabled = true;
+  try {
+    const res = await api("/api/click/disconnect", { method: "POST" });
+    state.clickConnected = false;
+    updateClickConnectionButtons();
+    const who = res.name || res.device_id;
+    setLineStatus(
+      "click-out",
+      res.was_connected
+        ? `Disconnected from ${who}. Autoconnect is paused until you Connect again.`
+        : "Already disconnected.",
+      false,
+    );
+  } catch (e) {
+    setLineStatus("click-out", e.message, !!state.clickConnected);
+    updateClickConnectionButtons();
   }
 });
 

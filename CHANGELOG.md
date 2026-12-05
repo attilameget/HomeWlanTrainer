@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Official Zwift Click on macOS and Windows: Settings Discover / Connect / Disconnect and autoconnect. **+** and **−** step workout intensity by 5% (FR-42)
+
 ## [1.5.3] - 2026-12-05
 
 **Saved rides column alignment and power-profile sketches.**

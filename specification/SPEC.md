@@ -100,6 +100,7 @@ The engine talks only to `TrainerLink`. Emulator-only controls live on `/api/emu
 | Garmin | `garminconnect` (Coach adaptive workouts via calendar + by-UUID fetch) |
 | Trainer | `TrainerLink`: `DirConTrainer` (Direct Connect) and `SimulatedTrainer` (emulator); `zeroconf` for mDNS |
 | Heart rate | BLE Heart Rate profile via `bleak` on macOS (CoreBluetooth) and Windows 11 (WinRT); Garmin HRM-Pro and similar |
+| Zwift Click | Official Zwift Click over the same `bleak` link (macOS and Windows). `+` / `−` step intensity ±5% |
 | Storage | SQLite via repository helper with additive `schema_meta` migrations; settings JSON is merge-written so unknown keys survive upgrades; Garmin tokens as files under the config dir. App data lives under **steadyGrind**. If that folder is empty and the previous `kickr-pi` folder still has the database, the old folder is moved across (settings, rides, plan, backups, Garmin tokens) |
 | Service | macOS **menu-bar agent** in `steadyGrind.app` (WebKit + LaunchAgent); Windows 11 **tray agent** (`--windows-agent`, Edge WebView2 + Startup folder); current macOS DMG under `dist/latest/`; Windows portable zip via `deploy/windows/build_zip.ps1`; older builds under `dist/previous-builds/<version>/` |
 
@@ -118,6 +119,7 @@ The v1 must-haves are Garmin fetch, workout selection, ERG control over Wi-Fi an
 | FR-07 | Discover the KICKR v6 on the LAN via mDNS and connect over Wahoo Direct Connect (TCP); resolve to an IPv4 address before connecting (dns-sd `-G` on macOS when needed); if mDNS yields nothing, probe the local `/24` for TCP port 36866; support disconnect so other apps can take Direct Connect | Must |
 | FR-08 | Take FTMS control and set target power (ERG) at every stage change | Must |
 | FR-41 | Trainer **incline / grade** control via FTMS Set Target Inclination (default **0%** flat); Settings field and ride ±0.5% buttons; value persisted in settings and re-sent on start / resume / reconnect | Must |
+| FR-42 | **Zwift Click** (macOS and Windows): Discover, Connect, and Disconnect an official Zwift Click; Autoconnect to the saved BLE id (Disconnect pauses it). Each press of **+** raises intensity 5% and **−** lowers it 5% (same 50–150% range as the ride Intensity control), including during a workout. The first button snapshot after connect is a baseline and does not change intensity. Disconnect is allowed during a ride | Must |
 | FR-09 | Stream live power, cadence and speed from the trainer to the UI at 1 Hz or better | Must |
 | FR-10 | Live stage view: current stage, target, actual, time left in stage and in workout, next stage; in the last 3 seconds before the next stage a transparent overlay on the **structure chart** counts **1**, then **2**, then **3** in a yellow-to-red pastel and disappears when that stage starts (off for Manual ERG, the last stage, and while paused); pause-aware power history **line** chart (adherence colours) | Must |
 | FR-11 | Controls: start, pause, resume, stop | Must |
@@ -258,7 +260,7 @@ The workout clock does not advance in Paused or Reconnecting.
 1. If cadence is below the pedaling threshold (~5 rpm), do **not** advance elapsed time. After `auto_pause_idle_s` (default 3 s) without pedaling, enter Paused (source=`trainer`).
 2. When cadence is present, advance stage elapsed time; if the stage is complete, move to the next stage and emit a stage-change event.
 3. Compute the target: fixed watts, or for a ramp the linear interpolation between start and end watts.
-4. Apply the intensity factor (100 % ± 5 % steps, range 50–150 %) and clamp to the trainer's power range.
+4. Apply the intensity factor (100 % ± 5 % steps, range 50–150 %) and clamp to the trainer's power range. The Zwift Click uses these same steps.
 5. Send the target if it changed by 1 W or more, or the keep-alive interval has passed.
 6. Publish the live state to the WebSocket.
 
@@ -289,9 +291,9 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 | Home | App-icon mark plus **steadyGrind** brand header; trainer/engine chips (trainer chip pastel green when connected; engine chip pastel green while **Riding**); **Plan**; Settings; **Today** card with power profile chart + Ride / Open; **Manual** watt stepper; **Library** table (Garmin + plan bike rows / source / duration / **structure sketch** / Open); **Saved rides** (date, time, length, avg W, **power-profile sketch**, Download / Delete) | Start Manual Ride, open workout (Garmin or Plan), open Plan, settings; download or delete a saved ride |
 | Plan | Goals form (persisted: weeks / hours / bike·run·strength days / rest chips / long ride·run days / goal / notes); Generate / Sync / Clear; **collapsible Claude**; active-plan summary + **coach reasoning** (goal / why / expect) + calendar from today onward (today highlighted, with a one-line lineup; bike Open; run/strength guidance) | Edit goals, pick rest and long days, generate (user action only), read coach reasoning, sync, clear, open bike preview |
 | Workout preview | Name, total time, **power profile chart** (zone colours + FTP line) with tap-to-inspect stage detail (duration, target, % FTP, zone) | **Start Riding** (disabled if trainer off); **Back** to Plan when opened from Plan, otherwise Home |
-| Ride | Stage name/index; **HR** at top when supported; **one power card** (Target + Actual side by side, Actual colour vs. target); **small Distance + Elevation + Speed + Energy (kcal) card**; cadence / stage left / total left; next stage; transparent **1 · 2 · 3** veil on the structure chart (yellow-to-red pastel) in the last 3 seconds before the next stage; **structure + power overlay** chart (next 10 min of labeled segments; past grows from 0 to 10 min; Manual: power-only last 10 min); compact labeled **Intensity** (−5% / +5%) and **Incline** (−0.5% / +0.5%, default 0%) adjusters side by side; Emulator side panel when Emulator mode is on | Pause/resume, skip, previous, stop; intensity ±5%; incline ±0.5%; stop summary: elapsed, avg W, kcal, distance, ascent |
+| Ride | Stage name/index; **HR** at top when supported; **one power card** (Target + Actual side by side, Actual colour vs. target); **small Distance + Elevation + Speed + Energy (kcal) card**; cadence / stage left / total left; next stage; transparent **1 · 2 · 3** veil on the structure chart (yellow-to-red pastel) in the last 3 seconds before the next stage; **structure + power overlay** chart (next 10 min of labeled segments; past grows from 0 to 10 min; Manual: power-only last 10 min); compact labeled **Intensity** (−5% / +5%) and **Incline** (−0.5% / +0.5%, default 0%) adjusters side by side; Emulator side panel when Emulator mode is on | Pause/resume, skip, previous, stop; intensity ±5% (also Zwift Click); incline ±0.5%; stop summary: elapsed, avg W, kcal, distance, ascent |
 | Summary | Duration, avg power, estimated kcal, distance, ascent (also shown on stop dialog) | Back to workout / Back to main |
-| Settings | FTP, **Incline (%)** (default 0 / flat), Garmin login/logout, trainer Real/Emulator mode, Autoconnect, discovery and manual IP, keep-alive and ramp options; **Heart rate** (macOS and Windows); **Record session with Garmin** help; **Backup** (timestamped files, restore, open folder on macOS/Windows); reachable during an active ride | Save, Apply mode, Discover / Connect / Disconnect; heart-rate Discover / Connect / Disconnect on macOS/Windows; open Garmin record help modal; Backup / Restore / Open backup folder; **Back to ride** while session active (otherwise Back to Home) |
+| Settings | FTP, **Incline (%)** (default 0 / flat), Garmin login/logout, trainer Real/Emulator mode, Autoconnect, discovery and manual IP, keep-alive and ramp options; **Heart rate** (macOS and Windows); **Zwift Click** (macOS and Windows); **Record session with Garmin** help; **Backup** (timestamped files, restore, open folder on macOS/Windows); reachable during an active ride | Save, Apply mode, Discover / Connect / Disconnect; heart-rate and Zwift Click Discover / Connect / Disconnect on macOS/Windows; open Garmin record help modal; Backup / Restore / Open backup folder; **Back to ride** while session active (otherwise Back to Home) |
 
 **Home / preview rules**
 
@@ -304,6 +306,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 - Settings **Discover / Connect / Disconnect** follow the active mode and connection: with Real KICKR, Connect is enabled only when offline and Disconnect only when connected; with Emulator, Discover and Connect are disabled. If Discover finds no KICKR on the LAN, the UI points to **Emulator (dev)** for desk/cloud use (and Local Network permission on macOS for a real bike).
 - Settings **Autoconnect** (default on): while Real KICKR is selected and disconnected, the host rediscovers/reconnects about every 15 s when the bike appears on the LAN. Manual **Disconnect** pauses autoconnect so other apps can take Direct Connect; **Connect** or saving Autoconnect on resumes it. Toggle is disabled in Emulator mode.
 - Settings **Heart rate** (macOS and Windows): Discover scans for a Bluetooth heart-rate strap (Garmin HRM-Pro and similar), Connect pairs the selected strap, Disconnect drops it and pauses strap autoconnect. Autoconnect (default on) reconnects to the saved BLE id without scanning. Disconnect is allowed during a ride; the workout keeps running. Offline → Discover + Connect enabled; connected → Disconnect only.
+- Settings **Zwift Click** (macOS and Windows): Discover scans for an official Zwift Click (press a button so it wakes), Connect pairs the selected Click, Disconnect drops it and pauses Click autoconnect. Autoconnect (default on) reconnects to the saved BLE id without scanning. **+** steps intensity +5% and **−** steps −5% (range 50–150%), including during a workout. The first button report after connect does not change intensity. Quit Zwift so steadyGrind can take the Click. Disconnect is allowed during a ride. Offline → Discover + Connect enabled; connected → Disconnect only.
 - Settings **Record session with Garmin**: short teaser plus **How to record with Garmin** opens a scrollable modal (ANT+ power meter, not Indoor Trainer / not Bluetooth; Every second recording; Auto Pause off; Strava 0 W tips). Close via button, backdrop, or Escape.
 - Settings remains usable during an active ride (after the rider opens Settings, live ticks must not force the ride view). While a session is running/paused/reconnecting, the Settings back control is **Back to ride**; otherwise **Back** returns to Home. Reloading the page (or a session started while still on Home) still opens the ride view.
 - Preview **power profile chart** uses settings FTP; zone colours: Z1 Recovery … Z7 Neuromuscular (Coggan % FTP bounds). Tap a stage for the same facts the old table showed (duration, target, % FTP, zone).
@@ -343,7 +346,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 | DELETE | /api/plan | Clear active plan |
 | POST | /api/plan/sync-garmin | Upload+schedule plan days to Garmin (401 if not logged in) |
 | POST | /api/plan/claude/test | Probe Anthropic API key + model (`ok`, `configured`, `message`) |
-| GET, PUT | /api/settings | Read and change settings (`ftp_w`, `incline_pct` default 0, `trainer_mode`, `allow_simulated`, `hr_*`, `anthropic_model`, `plan_*`, …). GET returns `anthropic_configured` but **never** the raw Anthropic API key; PUT may set/clear `anthropic_api_key` |
+| GET, PUT | /api/settings | Read and change settings (`ftp_w`, `incline_pct` default 0, `trainer_mode`, `allow_simulated`, `hr_*`, `click_*`, `anthropic_model`, `plan_*`, …). GET returns `anthropic_configured` but **never** the raw Anthropic API key; PUT may set/clear `anthropic_api_key` |
 | GET | /api/backups | Timestamped local backups, newest first (`id`, `label`, `created_at`) plus `reveal` (true on macOS) |
 | POST | /api/backups | Write a new backup of settings and the active plan. Omits `anthropic_api_key`, Garmin tokens, and saved rides |
 | POST | /api/backups/{id}/restore | Restore that file: merge settings (Claude key on disk stays) and replace the active plan |
@@ -356,6 +359,9 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 | POST | /api/hr/discover | Scan for BLE heart-rate straps (404 unless macOS) |
 | POST | /api/hr/connect | Connect to a strap id (404 unless macOS) |
 | POST | /api/hr/disconnect | Drop the strap; pauses HR autoconnect; allowed during a ride (404 unless macOS) |
+| POST | /api/click/discover | Scan for an official Zwift Click (404 unless macOS or Windows) |
+| POST | /api/click/connect | Connect to a Click id (404 unless macOS or Windows) |
+| POST | /api/click/disconnect | Drop the Click; pauses Click autoconnect; allowed during a ride (404 unless macOS or Windows) |
 | POST | /api/trainer/mode | Hot-swap `dircon` ↔ `simulated` when engine idle |
 | GET | /api/emulator/status | Emulator state (404 if not SimulatedTrainer) |
 | POST | /api/emulator/target | Desk hold watts (sticky vs engine ERG) |
@@ -365,7 +371,7 @@ The UI is a single-page app served by the host, designed mobile-first for a phon
 | POST | /api/emulator/cadence | Set reported cadence rpm (0 = no pedaling; desk/dev) |
 | POST | /api/emulator/follow | Clear desk hold; follow workout ERG again |
 
-**WebSocket** `/ws/live` pushes one message per second: engine state, stage index, stage time left, total time left, target W, power, cadence, speed, `distance_m`, `ascent_m`, `kcal`, `intensity_pct`, `incline_pct`, `heart_rate_bpm`, `hr_connected`, connection flags, optional `message`, and top-level `emulator` boolean.
+**WebSocket** `/ws/live` pushes one message per second: engine state, stage index, stage time left, total time left, target W, power, cadence, speed, `distance_m`, `ascent_m`, `kcal`, `intensity_pct`, `incline_pct`, `heart_rate_bpm`, `hr_connected`, `click_connected`, connection flags, optional `message`, and top-level `emulator` boolean.
 
 ## 9. Data model
 
@@ -379,7 +385,7 @@ Four entities cover v1; they are stored in SQLite, with Garmin tokens kept as fi
 | Ride | id, started_at, ended_at, duration_s, avg_power_w, workout_name, fit_path | Saved on Stop; FIT under data dir `rides/` |
 | TrainingPlan | id, created_at, ftp_w, goals{…}, summary, history_note, coaching{goal, why, expect}?, days[], synced_to_garmin, generator (`rules`\|`claude`\|`rules-fallback`), model? | Single active plan row in SQLite (`training_plans`); weeks are Mon–Sun blocks; coaching explains goal / why / expected outcome |
 | PlanDay | id (`plan-day-YYYY-MM-DD-bike\|run\|strength\|rest`), date, sport (`cycling`\|`running`\|`strength`\|`rest`), kind, title, duration_s, rationale, playable, stages[], distance_m?, intensity_note?, garmin_workout_id?, scheduled | Bike days carry ERG stages; run/strength are guidance |
-| Settings | ftp_w, incline_pct (default 0), power_zones, trainer_mode (`dircon`\|`simulated`), allow_simulated, auto_connect, trainer_host, trainer_port, trainer_serial, keepalive_s, ramp_step_s, erg_zero_cadence_drop, auto_pause_idle_s, hr_device_id, hr_device_name, hr_auto_connect, anthropic_api_key, anthropic_model, plan_weeks, plan_hours_per_week, plan_bike_days_per_week, plan_run_days_per_week, plan_strength_days_per_week, plan_rest_weekdays, plan_long_bike_weekday, plan_long_run_weekday, plan_goal, plan_notes | Single row / mirrored settings. Heart-rate fields are used on macOS and Windows; plan_* restore the Plan generate form; anthropic_* optional Claude plan sketches; incline_pct is the preferred trainer grade; long_* weekdays are Mon=0…Sun=6 or null (Any) |
+| Settings | ftp_w, incline_pct (default 0), power_zones, trainer_mode (`dircon`\|`simulated`), allow_simulated, auto_connect, trainer_host, trainer_port, trainer_serial, keepalive_s, ramp_step_s, erg_zero_cadence_drop, auto_pause_idle_s, hr_device_id, hr_device_name, hr_auto_connect, click_device_id, click_device_name, click_auto_connect, anthropic_api_key, anthropic_model, plan_weeks, plan_hours_per_week, plan_bike_days_per_week, plan_run_days_per_week, plan_strength_days_per_week, plan_rest_weekdays, plan_long_bike_weekday, plan_long_run_weekday, plan_goal, plan_notes | Single row / mirrored settings. Heart-rate and Zwift Click fields are used on macOS and Windows; plan_* restore the Plan generate form; anthropic_* optional Claude plan sketches; incline_pct is the preferred trainer grade; long_* weekdays are Mon=0…Sun=6 or null (Any) |
 
 While a session runs, 1 Hz samples (elapsed, target, power, cadence, speed, HR) are buffered in memory. On Stop with at least 1 s elapsed they are written into a FIT activity and a Ride row — including Emulator (`SimulatedTrainer`) sessions.
 
@@ -411,8 +417,9 @@ The app runs on a Mac or Windows 11 PC and is ready within a minute of start. A 
 | UI | Menu bar (**● SG**): Open UI, Copy phone URL, Open at Login, Quit. **Open UI** shows a steadyGrind window (system WebKit, no browser chrome) titled steadyGrind. Branded `AppIcon.icns`. `LSUIElement` keeps an Open at Login start in the menu bar until the rider opens the UI; after that the Dock icon stays until the window is closed or the rider chooses Quit. Closing the window quits the app. If the window is full screen, it leaves that desktop first so the previous desktop returns. Edit menu shortcuts (cut, copy, paste) work in the page. View → Reload loads a fresh page (empty cache) |
 | UI address | `http://<mac-name>.local:8080` from the phone, or `http://localhost:8080` on the Mac |
 | mDNS | Bonjour is built in; `zeroconf` discovery of the KICKR works without Avahi |
-| Permissions | macOS 15+ asks to allow Local Network access for Terminal/Python on first run; this must be allowed or the KICKR is not found. Heart rate needs Bluetooth permission (`NSBluetoothAlwaysUsageDescription` in the app bundle) |
+| Permissions | macOS 15+ asks to allow Local Network access for Terminal/Python on first run; this must be allowed or the KICKR is not found. Heart rate and Zwift Click need Bluetooth permission (`NSBluetoothAlwaysUsageDescription` in the app bundle) |
 | Heart rate | `bleak` uses CoreBluetooth, which exposes device UUIDs instead of MAC addresses; Settings stores that id for the Garmin HRM-Pro (or any standard BLE heart-rate strap) |
+| Zwift Click | Same CoreBluetooth id is stored for the Click. Quit Zwift before Connect. Press a button to wake the Click |
 | Sleep | The app holds a `caffeinate`-style power assertion while a workout runs, so the Mac does not sleep mid-ride |
 | Firewall | If the macOS firewall is on, allow incoming connections for Python so the phone can reach the UI |
 | Docker | Not recommended on macOS: Docker Desktop does not pass mDNS through, so run natively |
@@ -428,8 +435,9 @@ The app runs on a Mac or Windows 11 PC and is ready within a minute of start. A 
 | UI | Tray (**● SG**): Open UI, Copy phone URL, Open at Login, Quit. Closing the WebView2 window leaves the tray running |
 | UI address | `http://<pc-name>:8080` or the LAN IPv4 from **Copy phone URL**; `http://localhost:8080` on the PC |
 | mDNS | `zeroconf` discovery; if mDNS is blocked, LAN TCP :36866 probe and Settings IP override still apply (no `dns-sd` helper on Windows) |
-| Permissions | Windows Firewall may prompt to allow Python / steadyGrind for private networks so a phone can reach the UI. Bluetooth permission for heart-rate straps |
+| Permissions | Windows Firewall may prompt to allow Python / steadyGrind for private networks so a phone can reach the UI. Bluetooth permission for heart-rate straps and the Zwift Click |
 | Heart rate | `bleak` uses WinRT; Settings stores the BLE address/id returned for the strap |
+| Zwift Click | Same WinRT address/id is stored for the Click. Quit Zwift before Connect. Press a button to wake the Click |
 | Sleep | `SetThreadExecutionState` keeps the PC awake while a workout session is active |
 | Firewall | Allow incoming connections on port 8080 for the phone UI |
 
@@ -451,7 +459,7 @@ The two biggest risks are the unofficial Garmin access and the undocumented Dire
 
 - [ ] Should cadence-target stages run in resistance mode or at a fixed ERG power?
 - [x] Local FIT on Stop (download from Home); watch remains the primary recorder — no host upload to Garmin.
-- [ ] Is a physical button (e.g. a BLE remote) wanted for skip/pause?
+- [x] Physical button: official Zwift Click steps intensity ±5% (FR-42). Skip/pause stay on the ride screen.
 - [x] Garmin Coach / adaptive daily bike workouts — supported via calendar + by-UUID fetch.
 - [x] In-app adaptive multi-sport plan (bike ERG + run/strength guidance + selectable rest days; generate on user action only) — FR-33–35.
 - [x] Optional Claude plan sketches (Anthropic API key) — FR-33, FR-37.
@@ -482,6 +490,7 @@ steadygrind/
 │   ├── engine/            # state machine, tick, stage logic
 │   ├── trainer/           # TrainerLink, dircon.py, simulated.py, ftms.py
 │   ├── hr/                # BLE heart-rate strap (macOS/Windows; null elsewhere)
+│   ├── click/             # Zwift Click (macOS/Windows; null elsewhere)
 │   ├── rides/             # FIT export + save on Stop
 │   ├── garmin/            # WorkoutSource, garmin_source.py, parser.py
 │   ├── plan/              # Adaptive multi-sport plan generator + Garmin sync

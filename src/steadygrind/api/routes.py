@@ -29,6 +29,7 @@ from steadygrind.storage.backups import (
 )
 from steadygrind.engine.models import manual_workout
 from steadygrind.garmin.parser import parse_garmin_workout
+from steadygrind.click.monitor import ClickDevice, ClickLink
 from steadygrind.garmin.source import GarminAuthError
 from steadygrind.hr.monitor import HeartRateDevice, HeartRateLink
 from steadygrind.plan.claude import DEFAULT_MODEL, normalize_model, probe_claude
@@ -73,6 +74,9 @@ class SettingsUpdate(BaseModel):
     hr_device_id: str | None = None
     hr_device_name: str | None = None
     hr_auto_connect: bool | None = None
+    click_device_id: str | None = None
+    click_device_name: str | None = None
+    click_auto_connect: bool | None = None
     anthropic_api_key: str | None = None
     anthropic_model: str | None = None
     plan_weeks: int | None = None
@@ -114,6 +118,14 @@ class HeartRateConnectBody(BaseModel):
     name: str | None = None
 
 
+class ClickConnectBody(BaseModel):
+    device_id: str | None = None
+    name: str | None = None
+
+
+CLICK_EFFORT_STEP = 5
+
+
 class PlanGenerateBody(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -148,6 +160,34 @@ def _heart_rate(app: Any) -> HeartRateLink | None:
     return None
 
 
+def _click(app: Any) -> ClickLink | None:
+    click = getattr(app, "click", None)
+    if isinstance(click, ClickLink):
+        return click
+    return None
+
+
+def _require_click(app: Any) -> ClickLink:
+    click = _click(app)
+    if click is None or not click.supported:
+        raise HTTPException(
+            status_code=404,
+            detail="Zwift Click is only available on macOS and Windows",
+        )
+    return click
+
+
+async def apply_click_step(app: Any, which: str) -> None:
+    """Step workout intensity from one Click press. ``plus`` / ``minus`` only."""
+    if which == "plus":
+        delta = CLICK_EFFORT_STEP
+    elif which == "minus":
+        delta = -CLICK_EFFORT_STEP
+    else:
+        return
+    await app.engine.adjust_intensity(delta)
+
+
 def _require_hr(app: Any) -> HeartRateLink:
     hr = _heart_rate(app)
     if hr is None or not hr.supported:
@@ -165,6 +205,7 @@ async def status(request: Request) -> dict[str, Any]:
     endpoint = getattr(app.trainer, "endpoint", None)
     src = app.workout_source
     hr = _heart_rate(app)
+    click = _click(app)
     return {
         "engine": asdict(live),
         "trainer_mode": app.settings.trainer_mode,
@@ -179,6 +220,8 @@ async def status(request: Request) -> dict[str, Any]:
         "garmin_display_name": getattr(src, "display_name", None),
         "hr_supported": bool(hr and hr.supported),
         "hr_connected": bool(hr and hr.connected),
+        "click_supported": bool(click and click.supported),
+        "click_connected": bool(click and click.connected),
     }
 
 
@@ -600,6 +643,9 @@ async def get_settings(request: Request) -> dict[str, Any]:
         "hr_device_id": getattr(s, "hr_device_id", None),
         "hr_device_name": getattr(s, "hr_device_name", None),
         "hr_auto_connect": bool(getattr(s, "hr_auto_connect", True)),
+        "click_device_id": getattr(s, "click_device_id", None),
+        "click_device_name": getattr(s, "click_device_name", None),
+        "click_auto_connect": bool(getattr(s, "click_auto_connect", True)),
         # Never return the raw Anthropic key (public GitHub / LAN screenshots).
         "anthropic_api_key": "",
         "anthropic_model": normalize_model(
@@ -641,6 +687,7 @@ async def put_settings(body: SettingsUpdate, request: Request) -> dict[str, Any]
             data[key] = unset[key]
     prev_auto = bool(getattr(app.settings, "auto_connect", True))
     prev_hr_auto = bool(getattr(app.settings, "hr_auto_connect", True))
+    prev_click_auto = bool(getattr(app.settings, "click_auto_connect", True))
     if "anthropic_model" in data:
         data["anthropic_model"] = normalize_model(data.get("anthropic_model"))
     if "incline_pct" in data:
@@ -701,6 +748,25 @@ async def put_settings(body: SettingsUpdate, request: Request) -> dict[str, Any]
                     await hr_ac.try_connect_now()
         elif hr_ac is not None and prev_hr_auto and not app.settings.hr_auto_connect:
             hr_ac.pause()
+    if "click_auto_connect" in data:
+        click_ac = getattr(app, "click_autoconnect", None)
+        if app.settings.click_auto_connect:
+            if click_ac is not None:
+                click_ac.resume()
+                click = _click(app)
+                if (
+                    click is not None
+                    and click.supported
+                    and not click.connected
+                    and app.settings.click_device_id
+                ):
+                    await click_ac.try_connect_now()
+        elif (
+            click_ac is not None
+            and prev_click_auto
+            and not app.settings.click_auto_connect
+        ):
+            click_ac.pause()
     # Turning autoconnect on resumes background attempts and tries once
     if "auto_connect" in data:
         ac = getattr(app, "autoconnect", None)
@@ -1030,6 +1096,110 @@ async def hr_disconnect(request: Request) -> dict[str, Any]:
         "connected": False,
     }
 
+
+def _click_device_payload(devices: list[ClickDevice]) -> list[dict[str, str]]:
+    return [{"device_id": d.device_id, "name": d.name} for d in devices]
+
+
+@router.post("/api/click/discover")
+async def click_discover(request: Request) -> dict[str, Any]:
+    app = _app(request)
+    click = _require_click(app)
+    try:
+        devices = await click.discover(app.settings.discover_timeout_s)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if devices and not getattr(app.settings, "click_device_id", None):
+        app.settings.click_device_id = devices[0].device_id
+        app.settings.click_device_name = devices[0].name
+    payload = _click_device_payload(devices)
+    return {"devices": payload, "count": len(payload)}
+
+
+@router.post("/api/click/connect")
+async def click_connect(
+    request: Request, body: ClickConnectBody | None = None
+) -> dict[str, Any]:
+    app = _app(request)
+    click = _require_click(app)
+    body = body or ClickConnectBody()
+    device_id = (
+        body.device_id or getattr(app.settings, "click_device_id", None) or ""
+    ).strip()
+    name = body.name or getattr(app.settings, "click_device_name", None)
+    if not device_id:
+        try:
+            found = await click.discover(app.settings.discover_timeout_s)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if not found:
+            raise HTTPException(
+                status_code=404,
+                detail=(
+                    "no Zwift Click found — press a button so the light pulses, "
+                    "stay near this computer, and allow Bluetooth for steadyGrind"
+                ),
+            )
+        device_id = found[0].device_id
+        name = found[0].name
+
+    if click.connected and click.device_id == device_id:
+        ac = getattr(app, "click_autoconnect", None)
+        if ac is not None:
+            ac.resume()
+        return {
+            "ok": True,
+            "device_id": device_id,
+            "name": name or click.device_name,
+            "connected": True,
+            "already_connected": True,
+        }
+
+    try:
+        await click.connect(device_id, name)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"{exc}. Quit Zwift so this app can take the Click, press a "
+                "button to wake it, allow Bluetooth, and try again."
+            ),
+        ) from exc
+
+    app.settings.click_device_id = device_id
+    app.settings.click_device_name = click.device_name or name
+    _persist_trainer_settings(app)
+    ac = getattr(app, "click_autoconnect", None)
+    if ac is not None:
+        ac.resume()
+    return {
+        "ok": True,
+        "device_id": device_id,
+        "name": app.settings.click_device_name,
+        "connected": True,
+        "already_connected": False,
+    }
+
+
+@router.post("/api/click/disconnect")
+async def click_disconnect(request: Request) -> dict[str, Any]:
+    """Drop the Click. Allowed during a ride — the workout keeps running."""
+    app = _app(request)
+    click = _require_click(app)
+    was_connected = bool(click.connected)
+    device_id = click.device_id or getattr(app.settings, "click_device_id", None)
+    name = click.device_name or getattr(app.settings, "click_device_name", None)
+    await click.disconnect()
+    ac = getattr(app, "click_autoconnect", None)
+    if ac is not None:
+        ac.pause()
+    return {
+        "ok": True,
+        "was_connected": was_connected,
+        "device_id": device_id,
+        "name": name,
+        "connected": False,
+    }
 
 def _require_emulator(app: Any) -> SimulatedTrainer:
     if not isinstance(app.trainer, SimulatedTrainer):
