@@ -1,6 +1,6 @@
 # steadyGrind – Software Specification
 
-Version: 2026-12-05 · Author: Attila
+Version: 2026-12-06 · Author: Attila
 
 
 > Spec for Cursor. Build in the milestone order of section 12. Target platforms: macOS and Windows 11. Keep this document current whenever behaviour ships. Product name: **steadyGrind**.
@@ -404,7 +404,7 @@ The app runs on a Mac or Windows 11 PC and is ready within a minute of start. A 
 | Security | LAN only, no port forwarding; optional PIN for the UI; Garmin tokens file mode 600, password never stored |
 | Privacy | No training data leaves the host except Garmin Connect calls and, when the rider configures an Anthropic API key, plan-sketch payloads to Anthropic on Generate or Claude Test. The Anthropic key is stored only in local Settings/SQLite (or env) and is **never** returned by `GET /api/settings` or committed to git. Rules generator is always available as fallback |
 | Maintainability | Python 3.11+, typed, unit tests for parser, engine, FTMS, emulator; Playwright UI e2e under `e2e/` (Emulator-backed, not in distribution); `SimulatedTrainer` for desk development |
-| Packaging | Current macOS DMG under `dist/latest/` (`WHAT_IS_NEW.md`); Windows portable zip via `deploy/windows/build_zip.ps1` / `.github/workflows/windows-zip.yml` → `dist/latest/steadyGrind-<version>-windows.zip`; older builds under `dist/previous-builds/<version>/`; the DMG opens as an icon-view window (drag **steadyGrind** onto **Applications**, **Read Me** below the arrow); **macOS and Windows dist builds must pass unit + `e2e/` tests first** |
+| Packaging | Current macOS DMG under `dist/latest/` (`WHAT_IS_NEW.md`); Windows portable zip via `deploy/windows/build_zip.ps1` / `.github/workflows/windows-zip.yml` → `dist/latest/steadyGrind-<version>-windows.zip`; older builds under `dist/previous-builds/<version>/`; the DMG opens as an icon-view window (drag **steadyGrind** onto **Applications**, **Read Me** below the arrow); the app bundle version matches `pyproject.toml`; **macOS and Windows dist builds must pass unit + `e2e/` tests first** |
 
 **Running on a Mac**
 

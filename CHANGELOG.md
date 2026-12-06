@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Incline changes are sent again after every target-power write, so ERG mode does not drop the grade. On a real KICKR, speed, distance, and elevation follow that grade even though the trainer's own ERG speed stays flat
+- The macOS app bundle version matches the release. Finder Get Info was still showing an older stamp
 
 ### Added
 

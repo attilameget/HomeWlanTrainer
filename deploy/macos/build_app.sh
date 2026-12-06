@@ -47,11 +47,26 @@ cp -R "${PYI_DIST}" "${RESOURCES}/steadygrind"
 cp "${ROOT}/deploy/macos/AppIcon.icns" "${RESOURCES}/AppIcon.icns"
 
 install -m 0755 "${ROOT}/deploy/macos/launcher.sh" "${MACOS_DIR}/steadyGrind"
-# Stamp version from pyproject.toml into the bundle Info.plist
-sed -E \
-  -e "s|(<key>CFBundleShortVersionString</key>[[:space:]]*<string>)[^<]+|\1${VERSION}|" \
-  -e "s|(<key>CFBundleVersion</key>[[:space:]]*<string>)[^<]+|\1${VERSION}|" \
-  "${ROOT}/deploy/macos/Info.plist" > "${CONTENTS}/Info.plist"
+# Stamp version from pyproject.toml into the bundle Info.plist.
+# The keys and their <string> values are on separate lines, so this is not a line sed.
+python3 - "${VERSION}" "${ROOT}/deploy/macos/Info.plist" "${CONTENTS}/Info.plist" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+version, src, dest = sys.argv[1:]
+text = Path(src).read_text()
+for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+    text, n = re.subn(
+        rf"(<key>{key}</key>\s*<string>)[^<]*",
+        rf"\g<1>{version}",
+        text,
+        count=1,
+    )
+    if n != 1:
+        raise SystemExit(f"error: could not stamp {key} in Info.plist")
+Path(dest).write_text(text)
+PY
 
 # PkgInfo (optional but conventional)
 printf 'APPL????' > "${CONTENTS}/PkgInfo"
