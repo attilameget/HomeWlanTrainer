@@ -375,6 +375,50 @@ def test_engine_exposes_loaded_workout_for_the_ride_chart():
     assert engine.workout.stages[0].name == "Recovery"
 
 
+class _FlatSpeedTrainer:
+    """Reports a constant speed and records incline writes. Not an emulator."""
+
+    emulator = False
+
+    def __init__(self) -> None:
+        self.connected = True
+        self.inclines: list[float] = []
+        self.powers: list[int] = []
+
+    async def set_target_power(self, watts: int) -> None:
+        self.powers.append(int(watts))
+
+    async def set_incline(self, pct: float) -> None:
+        self.inclines.append(float(pct))
+
+    async def set_resistance(self, level_tenths: int) -> None:
+        del level_tenths
+
+
+@pytest.mark.asyncio
+async def test_real_trainer_speed_drops_when_incline_rises():
+    trainer = _FlatSpeedTrainer()
+    engine = WorkoutEngine(trainer, ftp_w=200, incline_pct=0.0)
+    engine.update_metrics(BikeData(speed_kph=30.0, cadence_rpm=90.0, power_w=150))
+    assert engine.live.speed_kph == pytest.approx(30.0)
+    engine._state = EngineState.RUNNING
+    await engine.set_incline(10.0)
+    assert trainer.inclines[-1] == pytest.approx(10.0)
+    assert engine.live.speed_kph == pytest.approx(30.0 / 1.35)
+    assert engine.live.speed_kph < 30.0
+
+
+@pytest.mark.asyncio
+async def test_target_power_write_repeats_incline():
+    trainer = _FlatSpeedTrainer()
+    engine = WorkoutEngine(trainer, ftp_w=200, incline_pct=6.0, keepalive_s=30.0)
+    engine.load_manual(120)
+    engine._state = EngineState.RUNNING
+    await engine._send_target(force=True)  # noqa: SLF001
+    assert trainer.powers[-1] == 120
+    assert trainer.inclines[-1] == pytest.approx(6.0)
+
+
 @pytest.mark.asyncio
 async def test_engine_integrates_distance_and_ascent_from_speed():
     trainer = SimulatedTrainer()

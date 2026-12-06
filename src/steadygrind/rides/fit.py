@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,6 +28,19 @@ from steadygrind.rides.models import RideRecording
 
 # Points in the Home saved-rides sparkline (one bucket average each).
 PROFILE_BUCKETS = 64
+
+
+@dataclass(frozen=True)
+class RideTrace:
+    """Power sketch plus session distance and ascent from one FIT file."""
+
+    profile: list[int]
+    distance_m: float | None
+    ascent_m: float | None
+
+
+# path, mtime_ns, size → parsed trace. Home reloads should not re-read every FIT.
+_TRACE_CACHE: dict[tuple[str, int, int], RideTrace] = {}
 
 
 def write_activity_fit(recording: RideRecording, path: Path) -> None:
@@ -162,17 +176,49 @@ def downsample_power(values: list[int], *, buckets: int = PROFILE_BUCKETS) -> li
 
 def power_profile_from_fit(path: Path, *, buckets: int = PROFILE_BUCKETS) -> list[int]:
     """Read record power from a FIT file and downsample it for a sparkline."""
+    if buckets == PROFILE_BUCKETS:
+        return ride_trace_from_fit(path).profile
+    return _read_trace(path, buckets=buckets).profile
+
+
+def ride_trace_from_fit(path: Path) -> RideTrace:
+    """Power sketch, distance, and ascent. Cached by file mtime and size."""
+    stat = path.stat()
+    key = (str(path), int(stat.st_mtime_ns), int(stat.st_size))
+    cached = _TRACE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    trace = _read_trace(path, buckets=PROFILE_BUCKETS)
+    _TRACE_CACHE[key] = trace
+    return trace
+
+
+def _read_trace(path: Path, *, buckets: int) -> RideTrace:
     parsed = FitFile.from_file(str(path))
     powers: list[int] = []
+    distance_m: float | None = None
+    ascent_m: float | None = None
+    saw_session = False
     for record in parsed.records:
         message = record.message
-        if not isinstance(message, RecordMessage):
+        if isinstance(message, RecordMessage):
+            power = message.power
+            if power is not None:
+                powers.append(int(power))
             continue
-        power = message.power
-        if power is None:
-            continue
-        powers.append(int(power))
-    return downsample_power(powers, buckets=buckets)
+        if isinstance(message, SessionMessage):
+            saw_session = True
+            if message.total_distance is not None:
+                distance_m = float(message.total_distance)
+            if message.total_ascent is not None:
+                ascent_m = float(message.total_ascent)
+    if saw_session and ascent_m is None:
+        ascent_m = 0.0
+    return RideTrace(
+        profile=downsample_power(powers, buckets=buckets),
+        distance_m=distance_m,
+        ascent_m=ascent_m,
+    )
 
 
 def _as_utc(value: datetime) -> datetime:

@@ -16,6 +16,7 @@ from steadygrind.rides.fit import (
     build_activity_fit,
     downsample_power,
     power_profile_from_fit,
+    ride_trace_from_fit,
     write_activity_fit,
 )
 from steadygrind.rides.models import (
@@ -68,11 +69,17 @@ def test_power_profile_from_fit_keeps_shape(tmp_path: Path):
         avg_power_w=130,
         workout_name="Manual ERG",
         samples=samples,
+        distance_m=42.0,
+        ascent_m=3.5,
     )
     path = tmp_path / "ride.fit"
     write_activity_fit(recording, path)
     profile = power_profile_from_fit(path, buckets=4)
     assert profile == [40, 40, 220, 220]
+    trace = ride_trace_from_fit(path)
+    assert trace.distance_m == 42.0
+    # FIT total ascent is whole metres.
+    assert trace.ascent_m == 3.0
     assert downsample_power([], buckets=4) == []
     assert downsample_power([90, 110], buckets=8) == [90, 110]
 

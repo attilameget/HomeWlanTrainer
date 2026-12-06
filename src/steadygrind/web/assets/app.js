@@ -622,7 +622,7 @@ async function loadSavedRides() {
     const tr = document.createElement("tr");
     tr.className = "empty-row";
     const td = document.createElement("td");
-    td.colSpan = 6;
+    td.colSpan = 8;
     td.textContent =
       "Saved rides unavailable — restart steadyGrind, then reload this page.";
     tr.appendChild(td);
@@ -633,7 +633,7 @@ async function loadSavedRides() {
     const tr = document.createElement("tr");
     tr.className = "empty-row";
     const td = document.createElement("td");
-    td.colSpan = 6;
+    td.colSpan = 8;
     td.textContent = "No saved rides yet. Stop a Real or Emulator ride to save a FIT here.";
     tr.appendChild(td);
     tbody.appendChild(tr);
@@ -652,6 +652,12 @@ async function loadSavedRides() {
     avgTd.className = "num";
     avgTd.textContent =
       ride.avg_power_w != null ? String(Math.round(ride.avg_power_w)) : "—";
+    const distTd = document.createElement("td");
+    distTd.className = "num";
+    distTd.textContent = fmtDistanceM(ride.distance_m) ?? "—";
+    const elevTd = document.createElement("td");
+    elevTd.className = "num";
+    elevTd.textContent = fmtAscentM(ride.ascent_m) ?? "—";
     const shapeTd = document.createElement("td");
     shapeTd.className = "library-shape-cell";
     const profile = Array.isArray(ride.profile) ? ride.profile : [];
@@ -705,6 +711,8 @@ async function loadSavedRides() {
     tr.appendChild(timeTd);
     tr.appendChild(lenTd);
     tr.appendChild(avgTd);
+    tr.appendChild(distTd);
+    tr.appendChild(elevTd);
     tr.appendChild(shapeTd);
     tr.appendChild(actTd);
     tbody.appendChild(tr);

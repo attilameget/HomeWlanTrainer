@@ -26,6 +26,7 @@ from steadygrind.rides.models import (
 )
 from steadygrind.trainer.base import TrainerLink
 from steadygrind.trainer.ftms import BikeData
+from steadygrind.trainer.grade import grade_speed_factor
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,9 @@ class WorkoutEngine:
 
         self._power = 0
         self._cadence = 0.0
+        self._raw_speed = 0.0
         self._speed = 0.0
+        self._grade_adjusts_distance = False
         self._distance_m = 0.0
         self._ascent_m = 0.0
         self._trainer_distance_m: float | None = None
@@ -210,6 +213,7 @@ class WorkoutEngine:
             self._ride_power_count = 0
             self._distance_m = 0.0
             self._ascent_m = 0.0
+            self._grade_adjusts_distance = self._grade_changes_speed()
             self._trainer_distance_baseline = None
             # Re-baseline against the next Indoor Bike Total Distance reading.
             if self._trainer_distance_m is not None:
@@ -319,6 +323,10 @@ class WorkoutEngine:
         """Set trainer grade (%). Sent while a ride is running or reconnecting."""
         async with self._lock:
             self._incline_pct = clamp_incline_pct(pct)
+            if self._grade_changes_speed():
+                # KICKR Total Distance keeps the flat ERG model, so keep integrating.
+                self._grade_adjusts_distance = True
+            self._speed = self._displayed_speed()
             if (
                 self._state in (EngineState.RUNNING, EngineState.RECONNECTING)
                 and self._trainer.connected
@@ -423,8 +431,9 @@ class WorkoutEngine:
         if data.cadence_rpm is not None:
             self._cadence = data.cadence_rpm
         if data.speed_kph is not None:
-            self._speed = data.speed_kph
-        if data.distance_m is not None:
+            self._raw_speed = float(data.speed_kph)
+            self._speed = self._displayed_speed()
+        if data.distance_m is not None and not self._grade_adjusts_distance:
             self._trainer_distance_m = float(data.distance_m)
             if (
                 self._state == EngineState.RUNNING
@@ -632,6 +641,9 @@ class WorkoutEngine:
                 await self._trainer.set_target_power(target)
             self._last_sent_w = target
             self._last_send_at = now
+            # A target-power write puts the KICKR back in ERG and drops grade.
+            # Send inclination again so the grade is the last command.
+            await self._apply_incline(force=True)
         except Exception as exc:  # noqa: BLE001
             logger.warning("send target failed: %s", exc)
             # Only freeze the clock when the TCP link is actually gone. A
@@ -745,13 +757,27 @@ class WorkoutEngine:
             duration_s=float(self._total_elapsed),
         )
 
+    def _trainer_models_grade(self) -> bool:
+        """Emulator speed already includes grade. A KICKR in ERG mode does not."""
+        return bool(getattr(self._trainer, "emulator", False))
+
+    def _grade_changes_speed(self) -> bool:
+        return (not self._trainer_models_grade()) and abs(self._incline_pct) >= 0.05
+
+    def _displayed_speed(self) -> float:
+        speed = float(self._raw_speed)
+        if not self._trainer_models_grade():
+            speed *= grade_speed_factor(self._incline_pct)
+        return max(0.0, speed)
+
     def _accumulate_distance(self, dt_s: float) -> None:
         """Advance session distance (trainer Total Distance or speed) and ascent."""
         if dt_s <= 0:
             return
         prev = self._distance_m
         if (
-            self._trainer_distance_baseline is not None
+            not self._grade_adjusts_distance
+            and self._trainer_distance_baseline is not None
             and self._trainer_distance_m is not None
         ):
             self._distance_m = max(

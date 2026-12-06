@@ -400,12 +400,14 @@ h2 {
 }
 .rides-table {
   table-layout: fixed;
-  min-width: 44rem;
+  min-width: 62rem;
 }
 .rides-table col.col-date { width: 9.5rem; }
 .rides-table col.col-time { width: 5.25rem; }
 .rides-table col.col-length { width: 5.25rem; }
 .rides-table col.col-watts { width: 4.75rem; }
+.rides-table col.col-distance { width: 7.25rem; }
+.rides-table col.col-elevation { width: 7rem; }
 .rides-table col.col-profile { width: 9rem; }
 .rides-table col.col-actions { width: auto; }
 .rides-table th,

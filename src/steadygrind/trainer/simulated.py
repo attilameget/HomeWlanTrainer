@@ -9,6 +9,7 @@ from typing import Any
 
 from steadygrind.trainer.base import TrainerInfo
 from steadygrind.trainer.ftms import BikeData, PowerRange
+from steadygrind.trainer.grade import grade_speed_factor
 
 
 @dataclass(frozen=True)
@@ -167,10 +168,7 @@ class SimulatedTrainer:
     def speed_kph_for_cadence(self, cadence_rpm: float) -> float:
         """Virtual speed: flat ≈ cadence×0.4; climbs slow down, descents speed up."""
         flat = max(0.0, float(cadence_rpm)) * 0.4
-        grade = float(self._incline_pct) / 100.0
-        # 10% grade → ~1/1.35 ≈ 0.74× flat; −5% → ~1.21× flat.
-        factor = 1.0 / max(0.35, 1.0 + 3.5 * grade)
-        return max(0.0, flat * factor)
+        return max(0.0, flat * grade_speed_factor(self._incline_pct))
 
     async def set_resistance(self, level_tenths: int) -> None:
         if not self._has_control:

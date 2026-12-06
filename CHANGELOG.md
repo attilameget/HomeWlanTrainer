@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Incline changes are sent again after every target-power write, so ERG mode does not drop the grade. On a real KICKR, speed, distance, and elevation follow that grade even though the trainer's own ERG speed stays flat
+
 ### Added
 
 - Official Zwift Click on macOS and Windows: Settings Discover / Connect / Disconnect and autoconnect. **+** and **−** step workout intensity by 5% (FR-42)
+- Saved rides table shows distance and elevation from the FIT file
 
 ## [1.5.3] - 2026-12-05
 

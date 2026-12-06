@@ -29,8 +29,8 @@ from steadygrind.storage.backups import (
 )
 from steadygrind.engine.models import manual_workout
 from steadygrind.garmin.parser import parse_garmin_workout
-from steadygrind.click.monitor import ClickDevice, ClickLink
 from steadygrind.garmin.source import GarminAuthError
+from steadygrind.click.monitor import ClickDevice, ClickLink
 from steadygrind.hr.monitor import HeartRateDevice, HeartRateLink
 from steadygrind.plan.claude import DEFAULT_MODEL, normalize_model, probe_claude
 from steadygrind.plan.garmin_sync import sync_plan_to_garmin
@@ -44,7 +44,7 @@ from steadygrind.plan.store import (
     recover_plan_form_settings,
     save_plan,
 )
-from steadygrind.rides.fit import power_profile_from_fit
+from steadygrind.rides.fit import ride_trace_from_fit
 from steadygrind.rides.store import delete_ride_files, download_filename, save_ride
 from steadygrind.trainer.simulated import SimulatedTrainer
 
@@ -464,12 +464,19 @@ async def list_rides(request: Request) -> list[dict[str, Any]]:
     for ride in app.repo.list_rides_with_paths():
         path = Path(str(ride.pop("fit_path", "") or ""))
         profile: list[int] = []
+        distance_m: float | None = None
+        ascent_m: float | None = None
         if path.is_file():
             try:
-                profile = power_profile_from_fit(path)
+                trace = await asyncio.to_thread(ride_trace_from_fit, path)
+                profile = trace.profile
+                distance_m = trace.distance_m
+                ascent_m = trace.ascent_m
             except Exception as exc:  # noqa: BLE001
                 logger.warning("could not read ride profile %s: %s", ride.get("id"), exc)
         ride["profile"] = profile
+        ride["distance_m"] = distance_m
+        ride["ascent_m"] = ascent_m
         rows.append(ride)
     return rows
 
@@ -1200,6 +1207,7 @@ async def click_disconnect(request: Request) -> dict[str, Any]:
         "name": name,
         "connected": False,
     }
+
 
 def _require_emulator(app: Any) -> SimulatedTrainer:
     if not isinstance(app.trainer, SimulatedTrainer):

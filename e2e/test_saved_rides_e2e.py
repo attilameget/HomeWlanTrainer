@@ -66,6 +66,10 @@ def test_saved_ride_download_and_delete(page: Page, e2e_base_url: str) -> None:
     assert "fit_path" not in rides[0]
     assert isinstance(rides[0].get("profile"), list)
     assert len(rides[0]["profile"]) >= 1
+    assert isinstance(rides[0].get("distance_m"), (int, float))
+    assert isinstance(rides[0].get("ascent_m"), (int, float))
+    expect(row.locator("td").nth(4)).not_to_have_text("—")
+    expect(row.locator("td").nth(5)).not_to_have_text("—")
     ride_id = rides[0]["id"]
     fit = page.request.get(f"{e2e_base_url}/api/rides/{ride_id}/fit")
     assert fit.status == 200

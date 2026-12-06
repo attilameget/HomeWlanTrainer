@@ -39,6 +39,10 @@ class DirConTrainer:
         self._paused = False
 
     @property
+    def emulator(self) -> bool:
+        return False
+
+    @property
     def endpoint(self) -> tuple[str, int] | None:
         if self._connected and self._host is not None and self._port is not None:
             return self._host, self._port
