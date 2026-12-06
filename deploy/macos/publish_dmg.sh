@@ -42,14 +42,15 @@ for line in Path("pyproject.toml").read_text().splitlines():
         break
 assert ver
 
-highlights = """- **Saved rides line up.** Date, time, length, and average watts sit under their column headers.
-- **Power-profile sketch.** Each saved ride shows a small trace of recorded power, read from the FIT file."""
+highlights = """- **Zwift Click.** Discover, connect, and autoconnect the official Click on macOS and Windows. **+** and **−** step workout intensity by 5%.
+- **Grade stays in ERG.** Incline is sent again after every power target. On a real KICKR, speed, distance, and elevation follow that grade.
+- **Saved ride distance and elevation.** The saved rides table shows both from the FIT file."""
 
 what = Path("dist/latest/WHAT_IS_NEW.md")
 what.write_text(
     f"""# What's new in {ver}
 
-Released **2026-12-05**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
+Released **2026-12-06**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Highlights
 

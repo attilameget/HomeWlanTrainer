@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-06
+
+**Zwift Click intensity control, and grade that stays through ERG.**
+
 ### Fixed
 
 - Incline changes are sent again after every target-power write, so ERG mode does not drop the grade. On a real KICKR, speed, distance, and elevation follow that grade even though the trainer's own ERG speed stays flat
