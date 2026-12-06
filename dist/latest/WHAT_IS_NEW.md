@@ -1,14 +1,15 @@
-# What's new in 1.5.3
+# What's new in 1.6.0
 
-Released **2026-12-05**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
+Released **2026-12-06**. Full project history: [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Highlights
 
-- **Saved rides line up.** Date, time, length, and average watts sit under their column headers.
-- **Power-profile sketch.** Each saved ride shows a small trace of recorded power, read from the FIT file.
+- **Zwift Click.** Discover, connect, and autoconnect the official Click on macOS and Windows. **+** and **−** step workout intensity by 5%.
+- **Grade stays in ERG.** Incline is sent again after every power target. On a real KICKR, speed, distance, and elevation follow that grade.
+- **Saved ride distance and elevation.** The saved rides table shows both from the FIT file.
 
 ## Installer
 
-- `steadyGrind-1.5.3-macos.dmg` (this folder)
-- `steadyGrind-1.5.3-windows.zip` (this folder, from the Windows build)
-- GitHub Release: https://github.com/attilameget/HomeWlanTrainer/releases/tag/v1.5.3
+- `steadyGrind-1.6.0-macos.dmg` (this folder)
+- `steadyGrind-1.6.0-windows.zip` (this folder, from the Windows build)
+- GitHub Release: https://github.com/attilameget/HomeWlanTrainer/releases/tag/v1.6.0

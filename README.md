@@ -8,10 +8,11 @@ See [specification/SPEC.md](specification/SPEC.md) for the full software spec (k
 
 I wanted a free and stable way to ride indoors. Garmin’s ANT+ link is not steady enough to control the trainer. A Wi-Fi connection is much more stable, and a Garmin device still records the session. Garmin also has no duathlon training plan. steadyGrind builds one with AI from Garmin Connect history.
 
-## What's new (v1.5.3)
+## What's new (v1.6.0)
 
-- **Saved rides line up.** Date, time, length, and average watts sit under their column headers.
-- **Power-profile sketch.** Each saved ride shows a small trace of recorded power, read from the FIT file.
+- **Zwift Click.** Discover, connect, and autoconnect the official Click on macOS and Windows. **+** and **−** step workout intensity by 5%.
+- **Grade stays in ERG.** Incline is sent again after every power target. On a real KICKR, speed, distance, and elevation follow that grade.
+- **Saved ride distance and elevation.** The saved rides table shows both from the FIT file.
 
 Full notes: [CHANGELOG](CHANGELOG.md) · [What's New](dist/latest/WHAT_IS_NEW.md)
 
@@ -104,14 +105,14 @@ Leave mode on **Real KICKR** for normal riding. Emulator APIs return 404 when Di
 
 ## Share with a friend (macOS DMG installer)
 
-**Download the latest DMG** (Apple silicon, v1.5.3):
+**Download the latest DMG** (Apple silicon, v1.6.0):
 
 ```bash
-curl -fL -o steadyGrind-1.5.3-macos.dmg \
-  https://github.com/attilameget/HomeWlanTrainer/releases/download/v1.5.3/steadyGrind-1.5.3-macos.dmg
+curl -fL -o steadyGrind-1.6.0-macos.dmg \
+  https://github.com/attilameget/HomeWlanTrainer/releases/download/v1.6.0/steadyGrind-1.6.0-macos.dmg
 ```
 
-Also in the repo: [`dist/latest/`](dist/latest/) ([DMG](https://github.com/attilameget/HomeWlanTrainer/raw/main/dist/latest/steadyGrind-1.5.3-macos.dmg)).
+Also in the repo: [`dist/latest/`](dist/latest/) ([DMG](https://github.com/attilameget/HomeWlanTrainer/raw/main/dist/latest/steadyGrind-1.6.0-macos.dmg)).
 
 Rebuild locally (output goes to `dist/latest/`; older builds move to `dist/previous-builds/<version>/`; runs unit + e2e tests first):
 
@@ -135,13 +136,13 @@ App-only build (no DMG): `./deploy/macos/build_app.sh` → `dist/steadyGrind.app
 
 ## Share with a friend (Windows 11 portable zip)
 
-**Download the latest zip** (x64, v1.5.3):
+**Download the latest zip** (x64, v1.6.0):
 
 ```powershell
-Invoke-WebRequest -Uri https://github.com/attilameget/HomeWlanTrainer/releases/download/v1.5.3/steadyGrind-1.5.3-windows.zip -OutFile steadyGrind-1.5.3-windows.zip
+Invoke-WebRequest -Uri https://github.com/attilameget/HomeWlanTrainer/releases/download/v1.6.0/steadyGrind-1.6.0-windows.zip -OutFile steadyGrind-1.6.0-windows.zip
 ```
 
-Also in the repo: [`dist/latest/steadyGrind-1.5.3-windows.zip`](dist/latest/steadyGrind-1.5.3-windows.zip).
+Also in the repo: [`dist/latest/steadyGrind-1.6.0-windows.zip`](dist/latest/steadyGrind-1.6.0-windows.zip).
 
 Rebuild locally (runs unit + e2e first), or use the **Windows zip** GitHub Action:
 
